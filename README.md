@@ -40,9 +40,8 @@ ghcr.io/ramonskie/ps5-release-watcher:latest
 Run it with Docker Compose:
 
 ```bash
-mkdir -p data
 docker compose pull      # pull ghcr.io/ramonskie/ps5-release-watcher:latest
-docker compose up -d     # http://127.0.0.1:8787
+docker compose up -d     # http://127.0.0.1:8788 (or http://<docker-host>:8788)
 ```
 
 Or build the image locally instead of pulling:
@@ -51,11 +50,15 @@ Or build the image locally instead of pulling:
 docker compose up -d --build
 ```
 
-- State, cached images, the browser profile and qBittorrent settings are stored in `./data` on the host.
-- The dashboard has no authentication, so the compose port is bound to `127.0.0.1` only. Put a reverse proxy with auth in front if you want remote access.
-- The container runs as UID/GID `1000` by default so `./data` is writable. For another host user: `PUID=$(id -u) PGID=$(id -g) docker compose up -d`.
+- State, cached images, the browser profile and qBittorrent settings are stored in the named Docker volume `ps5-release-watcher-data` (mounted at `/app/data`).
+- Host port `8788` maps to container port `8787`; `8787` is already used by readarr on the Dockhand host. Use `"127.0.0.1:8788:8787"` instead if you want to restrict access to the Docker host (the dashboard has no authentication).
 - The image installs Brave because RuTracker's Cloudflare check blocks headless Chromium, and sets `TZ=Europe/Berlin` because the container challenge fails with UTC. Override with `TZ=...` if needed.
 - If the GHCR package is private, log in first: `docker login ghcr.io -u <github-user>` (with a token that has `read:packages`), or make the package public in the repository's package settings.
+- To migrate existing local data into the named volume:
+  ```bash
+  docker volume create ps5-release-watcher-data
+  docker run --rm -v ps5-release-watcher-data:/target -v "$PWD/data":/source:ro alpine sh -c 'cp -a /source/. /target/'
+  ```
 
 ### Publishing a new version
 
