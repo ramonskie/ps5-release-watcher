@@ -10,7 +10,7 @@ const { scanAll, fetchTopicMagnet } = require('./lib/scraper');
 const { notifyDesktop } = require('./lib/notify');
 const qbt = require('./lib/qbittorrent');
 
-const PORT = parseInt(process.env.PORT || '8787', 10);
+const PORT = parseInt(process.env.PORT || '8788', 10);
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');

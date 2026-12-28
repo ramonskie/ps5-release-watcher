@@ -3,7 +3,7 @@
 FROM node:24-bookworm-slim
 
 ENV NODE_ENV=production \
-    PORT=8787 \
+    PORT=8788 \
     HOST=0.0.0.0 \
     DATA_DIR=/app/data \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
@@ -40,7 +40,7 @@ RUN mkdir -p /app/data /home/app \
 
 USER 1000:1000
 
-EXPOSE 8787
+EXPOSE 8788
 VOLUME ["/app/data"]
 
 CMD ["node", "server.js"]

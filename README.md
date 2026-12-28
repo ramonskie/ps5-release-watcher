@@ -22,11 +22,11 @@ A local, single-user dashboard for searching PS5 games on RuTracker and tracking
 
 ```bash
 npm install
-npm start        # http://127.0.0.1:8787
+npm start        # http://127.0.0.1:8788
 npm run scan     # run one scan without starting the server
 ```
 
-Environment variables: `PORT` (default `8787`), `HOST` (default `127.0.0.1`), `DATA_DIR` (default `./data`).
+Environment variables: `PORT` (default `8788`), `HOST` (default `127.0.0.1`), `DATA_DIR` (default `./data`).
 
 Scrapers use the locally installed Brave browser in headless mode to get past Cloudflare (falls back to Chromium if Brave is not found).
 
@@ -52,7 +52,7 @@ docker compose up -d --build
 ```
 
 - State, cached images, the browser profile and qBittorrent settings are stored in the named Docker volume `ps5-release-watcher-data` (mounted at `/app/data`).
-- Host port `8788` maps to container port `8787`; `8787` is already used by readarr on the Dockhand host. Use `"127.0.0.1:8788:8787"` instead if you want to restrict access to the Docker host (the dashboard has no authentication).
+- The app listens on port `8788` both inside and outside the container (`8788:8788`); `8787` is already used by readarr on the Dockhand host. Use `"127.0.0.1:8788:8788"` instead if you want to restrict access to the Docker host (the dashboard has no authentication).
 - The image installs Brave because RuTracker's Cloudflare check blocks headless Chromium, and sets `TZ=Europe/Berlin` because the container challenge fails with UTC. Override with `TZ=...` if needed.
 - If the GHCR package is private, log in first: `docker login ghcr.io -u <github-user>` (with a token that has `read:packages`), or make the package public in the repository's package settings.
 - To migrate existing local data into the named volume:
