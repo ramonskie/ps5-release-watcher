@@ -19,6 +19,38 @@ A local, single-user dashboard for searching PS5 games on RuTracker and tracking
 - **Manual qBittorrent handoff**: configure your qBittorrent WebUI in the topbar **qBittorrent** panel, then use **Add to qBittorrent** on any thread banner. The watcher fetches that thread's RuTracker magnet link and adds it to qBittorrent only when you click the button — nothing is downloaded automatically. Homebrew/fpkg threads without a torrent attached have no magnet link and will show a message.
 - No usernames are stored or displayed.
 
+## Screenshots
+
+### Dashboard overview
+
+Search, followed games, the selected game banner and the firmware report summary.
+
+![Dashboard overview](docs/screenshots/overview.png)
+
+### Comment-based firmware reports
+
+Reports grouped by firmware version, with **My FW** (`13.60`) highlighted, works/issues/question/mention counts and English translations (original Russian is expandable).
+
+![Firmware reports](docs/screenshots/firmware-reports.png)
+
+### Game threads
+
+All threads for a followed game, with aligned banners and per-thread firmware reports.
+
+![Game threads](docs/screenshots/threads.png)
+
+### Search and format filters
+
+Search across the PS5 category by game name, format (`fpkg`, `exFAT`, `folder`) or firmware version.
+
+![Search results](docs/screenshots/search.png)
+
+### Manual qBittorrent handoff
+
+Configure qBittorrent WebUI and add a thread's magnet link only when you click **Add to qBittorrent**.
+
+![qBittorrent settings](docs/screenshots/qbittorrent.png)
+
 ## Run
 
 ```bash
