@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-28
+
+### Changed
+
+- Renamed the finished qBittorrent status label from “qBittorrent done” to “Downloaded”.
+
+### Fixed
+
+- Firmware comment translations now fall back from Google Translate to Bing Translator (and MyMemory as a last resort) when Google returns HTTP 429 or is otherwise unavailable, with in-memory caching and a cooldown for blocked providers.
+
 ## [0.1.4] - 2026-12-28
 
 ### Added
@@ -66,7 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual qBittorrent handoff: configure qBittorrent WebUI credentials, optional category and save path, then add a thread’s magnet link to qBittorrent on demand.
 - Dockerfile, Docker Compose setup, and GitHub Container Registry publishing workflow.
 
-[Unreleased]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.1...v0.1.2

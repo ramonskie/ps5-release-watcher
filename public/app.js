@@ -212,7 +212,7 @@
 
   function qbtStatusWord(q) {
     if (!q) return '';
-    if (q.status === 'finished') return 'Finished';
+    if (q.status === 'finished') return 'Downloaded';
     if (q.status === 'downloading') return 'Downloading';
     if (q.status === 'paused') return 'Paused';
     if (q.status === 'error') return 'Error';
@@ -221,14 +221,14 @@
 
   function qbtStatusLabel(q) {
     if (!q) return '';
-    if (q.status === 'finished') return 'qBittorrent · Finished';
+    if (q.status === 'finished') return 'qBittorrent · Downloaded';
     if (q.status === 'error') return 'qBittorrent · Error';
     return `qBittorrent · ${qbtStatusWord(q)} ${qbtPercent(q)}%`;
   }
 
   function qbtShortLabel(q) {
     if (!q) return '';
-    if (q.status === 'finished') return 'qBittorrent done';
+    if (q.status === 'finished') return 'Downloaded';
     if (q.status === 'error') return 'qBittorrent error';
     if (q.status === 'downloading') return `qBittorrent ${qbtPercent(q)}%`;
     if (q.status === 'paused') return `qBittorrent paused ${qbtPercent(q)}%`;
@@ -261,7 +261,7 @@
     const speed = q.status === 'downloading' ? qbtTotalSpeed(q) : 0;
     const label =
       q.status === 'finished'
-        ? 'Finished in qBittorrent'
+        ? 'Downloaded in qBittorrent'
         : q.status === 'error'
         ? 'qBittorrent · Error'
         : `${qbtStatusWord(q)} in qBittorrent · ${pct}%${speed > 0 ? ` · ${formatBytes(speed)}/s` : ''}`;
