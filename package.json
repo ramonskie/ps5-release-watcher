@@ -1,6 +1,6 @@
 {
   "name": "ps5-release-watcher",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Local dashboard that tracks PS5 rutracker releases and category version updates.",
   "main": "server.js",

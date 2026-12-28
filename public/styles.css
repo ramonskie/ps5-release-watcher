@@ -234,6 +234,35 @@ input {
   }
 }
 
+.fw-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.fw-control input {
+  width: 82px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.fw-control input::placeholder {
+  color: var(--muted-2);
+}
+
+.fw-control input:focus {
+  outline: none;
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.1);
+}
+
 .interval-control {
   display: inline-flex;
   align-items: center;
@@ -857,6 +886,12 @@ input {
   background: rgba(148, 163, 184, 0.14);
   color: #cbd5e1;
   border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.type-pill.firmware {
+  background: rgba(52, 211, 153, 0.13);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.32);
 }
 
 .event-time {
@@ -1789,6 +1824,332 @@ input {
   .field-row {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+}
+
+/* Comment-based firmware reports under each tracked thread */
+
+.thread-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.thread-stack > .banner {
+  flex: none;
+}
+
+.fw-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: rgba(9, 15, 27, 0.72);
+}
+
+.fw-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.fw-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.fw-note {
+  color: var(--muted-2);
+  font-size: 11.5px;
+}
+
+.fw-mine-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.fw-mine-summary strong {
+  color: #67e8f9;
+}
+
+.fw-hint {
+  color: var(--muted-2);
+  font-size: 11.5px;
+}
+
+.fw-stat {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.fw-stat.works {
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.32);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.fw-stat.issues {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.32);
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.fw-stat.question {
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.32);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.fw-stat.mention {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.1);
+}
+
+.fw-group {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.fw-group.mine {
+  border-color: rgba(34, 211, 238, 0.42);
+  background: rgba(34, 211, 238, 0.06);
+}
+
+.fw-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 11px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fw-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fw-summary::before {
+  content: "▸";
+  color: var(--muted);
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.fw-group[open] > .fw-summary::before {
+  transform: rotate(90deg);
+}
+
+.fw-version {
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(148, 163, 184, 0.14);
+  color: #dbe6fa;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.fw-group.mine .fw-version {
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.16);
+  color: #67e8f9;
+}
+
+.fw-mine-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #67e8f9;
+}
+
+.fw-counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fw-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.fw-count.works {
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.09);
+}
+
+.fw-count.issues {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.28);
+  background: rgba(248, 113, 113, 0.09);
+}
+
+.fw-count.question {
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.09);
+}
+
+.fw-count.mention {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.09);
+}
+
+.fw-total {
+  margin-left: auto;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.fw-reports {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 10px 10px;
+}
+
+.fw-report {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+}
+
+.fw-report:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.fw-report-main {
+  min-width: 0;
+}
+
+.fw-original {
+  margin-top: 4px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.fw-original summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--muted-2);
+}
+
+.fw-original summary:hover {
+  color: var(--muted);
+}
+
+.fw-original-text {
+  margin-top: 4px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(4, 8, 16, 0.35);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.fw-status {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.fw-status.works {
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.32);
+  background: rgba(52, 211, 153, 0.11);
+}
+
+.fw-status.issues {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.32);
+  background: rgba(248, 113, 113, 0.11);
+}
+
+.fw-status.question {
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.32);
+  background: rgba(251, 191, 36, 0.11);
+}
+
+.fw-status.mention {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.11);
+}
+
+.fw-snippet {
+  color: rgba(226, 232, 240, 0.82);
+  font-size: 11.5px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.fw-date {
+  color: var(--muted-2);
+  font-size: 10.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fw-date:hover {
+  color: var(--cyan);
+}
+
+.fw-more {
+  padding: 4px 8px 0;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+@media (max-width: 560px) {
+  .fw-report {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .fw-date {
+    white-space: normal;
   }
 }
 

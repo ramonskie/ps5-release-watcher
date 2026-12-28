@@ -8,6 +8,7 @@
     statusText: $('#status-text'),
     refreshBtn: $('#refresh-btn'),
     intervalSelect: $('#interval-select'),
+    myFirmwareInput: $('#my-firmware-input'),
     notifyToggle: $('#notify-toggle'),
     autowatchToggle: $('#autowatch-toggle'),
     gameSearch: $('#game-search'),
@@ -66,6 +67,14 @@
     'new-topic': 'New thread',
     'title-change': 'Title change',
     github: 'Upstream',
+    firmware: 'Firmware',
+  };
+
+  const firmwareStatusLabels = {
+    works: 'Works',
+    issues: 'Issues',
+    question: 'Question',
+    mention: 'Mention',
   };
 
   function esc(value) {
@@ -290,7 +299,16 @@
       const nameNorm = normalizeSearch(game.name);
       const hay = `${nameNorm} ${game.key} ${(game.formats || [])
         .map((f) => normalizeSearch(f.name))
-        .join(' ')} ${game.threads.map((t) => normalizeSearch(t.title || '')).join(' ')}`;
+        .join(' ')} ${game.threads
+        .map((t) => normalizeSearch(t.title || ''))
+        .join(' ')} ${game.threads
+        .flatMap((t) =>
+          (t.firmwareReports || []).flatMap((r) => [
+            normalizeSearch(r.version),
+            normalizeSearch(r.snippetEn || ''),
+          ])
+        )
+        .join(' ')}`;
       normalizedNames.set(game.key, nameNorm);
       return tokens.every((token) => hay.includes(token));
     });
@@ -358,7 +376,7 @@
     if (!searchQuery.trim()) {
       els.searchResultsSection.classList.add('hidden');
       els.searchResults.innerHTML = '';
-      els.searchHint.innerHTML = `<strong>${totalGames}</strong> games · <strong>${totalThreads}</strong> threads indexed from the PS5 category — search a game (or try a format like <strong>fpkg</strong>, <strong>exFAT</strong>, <strong>folder</strong>) to see all matching threads and versions.`;
+      els.searchHint.innerHTML = `<strong>${totalGames}</strong> games · <strong>${totalThreads}</strong> threads indexed from the PS5 category — search a game (or try a format like <strong>fpkg</strong>, <strong>exFAT</strong>, <strong>folder</strong>, or a firmware like <strong>13.60</strong>) to see all matching threads and versions.`;
       return;
     }
     const results = searchGames();
@@ -385,6 +403,156 @@
     els.followingGrid.innerHTML = followed.map((game) => renderGameCard(game, 'card')).join('');
   }
 
+  function normalizeFirmware(value) {
+    const m = String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(',', '.')
+      .match(/^(\d{1,2})\.(\d{1,2}|xx)$/);
+    if (!m) return null;
+    if (m[2] === 'xx') return `${Number(m[1])}.xx`;
+    return `${Number(m[1])}.${m[2].length === 1 ? `${m[2]}0` : m[2]}`;
+  }
+
+  function firmwareMatches(myFirmware, version) {
+    const a = normalizeFirmware(myFirmware);
+    const b = normalizeFirmware(version);
+    if (!a || !b) return false;
+    const [majorA, minorA] = a.split('.');
+    const [majorB, minorB] = b.split('.');
+    if (majorA !== majorB) return false;
+    return minorA === 'xx' || minorB === 'xx' || a === b;
+  }
+
+  function firmwareCountLabel(status, count) {
+    const word =
+      status === 'works'
+        ? 'work'
+        : status === 'issues'
+        ? 'issue'
+        : status === 'question'
+        ? 'question'
+        : 'mention';
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+  }
+
+  function renderFirmwarePanel(thread) {
+    const reports = (thread.firmwareReports || []).filter((r) => r && r.version);
+    if (!reports.length) return '';
+    const myFirmware = normalizeFirmware(state && state.config && state.config.myFirmware) || '';
+    const groups = new Map();
+    for (const report of reports) {
+      if (!groups.has(report.version)) groups.set(report.version, []);
+      groups.get(report.version).push(report);
+    }
+    const versionList = [...groups.entries()].sort((a, b) => {
+      const fa = normalizeFirmware(a[0]) || '';
+      const fb = normalizeFirmware(b[0]) || '';
+      const [majorA, minorA] = fa.split('.');
+      const [majorB, minorB] = fb.split('.');
+      const majorDiff = Number(majorB || 0) - Number(majorA || 0);
+      if (majorDiff) return majorDiff;
+      const minorValue = (value) => (value === 'xx' || !value ? -1 : Number(value));
+      const minorDiff = minorValue(minorB) - minorValue(minorA);
+      if (minorDiff) return minorDiff;
+      return String(b[0]).localeCompare(String(a[0]));
+    });
+    const mineReports = myFirmware
+      ? reports.filter((r) => firmwareMatches(myFirmware, r.version))
+      : [];
+    const mineCounts = { works: 0, issues: 0, question: 0, mention: 0 };
+    for (const r of mineReports) {
+      if (mineCounts[r.status] !== undefined) mineCounts[r.status] += 1;
+    }
+    const mineSummary = mineReports.length
+      ? `<span class="fw-mine-summary">Your FW <strong>${esc(myFirmware)}</strong>: ${
+          mineCounts.works
+            ? `<span class="fw-stat works">${firmwareCountLabel('works', mineCounts.works)}</span>`
+            : ''
+        }${
+          mineCounts.issues
+            ? `<span class="fw-stat issues">${firmwareCountLabel('issues', mineCounts.issues)}</span>`
+            : ''
+        }${
+          mineCounts.question
+            ? `<span class="fw-stat question">${firmwareCountLabel('question', mineCounts.question)}</span>`
+            : ''
+        }${
+          mineCounts.mention
+            ? `<span class="fw-stat mention">${firmwareCountLabel('mention', mineCounts.mention)}</span>`
+            : ''
+        }</span>`
+      : `<span class="fw-hint">Set <strong>My FW</strong> in the topbar to highlight reports for your firmware.</span>`;
+
+    const html = versionList
+      .map(([version, list], idx) => {
+        const isMine = Boolean(myFirmware && firmwareMatches(myFirmware, version));
+        const counts = { works: 0, issues: 0, question: 0, mention: 0 };
+        for (const r of list) {
+          if (counts[r.status] !== undefined) counts[r.status] += 1;
+        }
+        const sorted = list.slice().sort((a, b) => Number(b.postId) - Number(a.postId));
+        const open = isMine || (!myFirmware && idx === 0);
+        const countHtml = ['works', 'issues', 'question', 'mention']
+          .filter((key) => counts[key])
+          .map(
+            (key) =>
+              `<span class="fw-count ${key}">${firmwareCountLabel(key, counts[key])}</span>`
+          )
+          .join('');
+        const reportsHtml = sorted
+          .slice(0, 6)
+          .map((r) => {
+            const hasTranslation = Boolean(r.snippetEn && r.snippetEn !== r.snippet);
+            const displaySnippet = hasTranslation ? r.snippetEn : r.snippet || '';
+            return `
+              <div class="fw-report ${esc(r.status)}">
+                <span class="fw-status ${esc(r.status)}">${esc(firmwareStatusLabels[r.status] || r.status)}</span>
+                <div class="fw-report-main">
+                  <div class="fw-snippet">${esc(displaySnippet)}</div>
+                  ${
+                    hasTranslation
+                      ? `<details class="fw-original"><summary>Original (RU)</summary><div class="fw-original-text">${esc(r.snippet || '')}</div></details>`
+                      : ''
+                  }
+                </div>
+                <a class="fw-date" href="${esc(r.url)}" target="_blank" rel="noreferrer" title="Open comment on RuTracker">${esc(r.date || 'Open')} ↗</a>
+              </div>`;
+          })
+          .join('');
+        const more =
+          sorted.length > 6
+            ? `<div class="fw-more">+ ${sorted.length - 6} earlier mention${sorted.length - 6 === 1 ? '' : 's'} — open the thread for all comments</div>`
+            : '';
+        return `
+          <details class="fw-group ${isMine ? 'mine' : ''}" ${open ? 'open' : ''}>
+            <summary class="fw-summary">
+              <span class="fw-version">${esc(version)}</span>
+              ${isMine ? '<span class="fw-mine-tag">your FW</span>' : ''}
+              <span class="fw-counts">${countHtml}</span>
+              <span class="fw-total">${list.length} report${list.length === 1 ? '' : 's'}</span>
+            </summary>
+            <div class="fw-reports">${reportsHtml}${more}</div>
+          </details>`;
+      })
+      .join('');
+
+    const translatedCount = reports.filter((r) => r.snippetEn).length;
+    return `
+      <section class="fw-panel" aria-label="Firmware reports">
+        <div class="fw-head">
+          <div class="fw-title">
+            <strong>Firmware reports</strong>
+            <span class="fw-note">from ${reports.length} comment mention${reports.length === 1 ? '' : 's'}${
+              translatedCount ? ' · translated from Russian' : ''
+            }</span>
+          </div>
+          ${mineSummary}
+        </div>
+        ${html}
+      </section>`;
+  }
+
   function renderThreadBanner(thread) {
     const hue = hashHue(thread.id);
     if (thread.pending) {
@@ -394,14 +562,16 @@
         .map((tag) => `<span class="variant-chip">${esc(tag)}</span>`)
         .join('');
       return `
-        <article class="banner skeleton-card" style="--hue:${hue}">
-          <div class="banner-content">
-            <div class="spinner"></div>
-            <div style="font-weight:700;font-size:16px;margin-top:6px">${esc(thread.gameTitle || 'Checking thread…')}</div>
-            <div style="color:var(--muted);font-size:12.5px">Checking thread ${esc(thread.id)}…</div>
-            ${chips ? `<div class="variant-chips" style="justify-content:center">${chips}</div>` : ''}
-          </div>
-        </article>`;
+        <div class="thread-stack">
+          <article class="banner skeleton-card" style="--hue:${hue}">
+            <div class="banner-content">
+              <div class="spinner"></div>
+              <div style="font-weight:700;font-size:16px;margin-top:6px">${esc(thread.gameTitle || 'Checking thread…')}</div>
+              <div style="color:var(--muted);font-size:12.5px">Checking thread ${esc(thread.id)}…</div>
+              ${chips ? `<div class="variant-chips" style="justify-content:center">${chips}</div>` : ''}
+            </div>
+          </article>
+        </div>`;
     }
 
     const images = thread.images || [];
@@ -503,30 +673,33 @@
         : '';
 
     return `
-      <article class="banner ${isNew ? 'is-new' : ''} ${hasImage ? '' : 'no-image'}" style="--hue:${hue}">
-        ${hasImage ? `<div class="banner-bg" ${bgStyle}></div>` : `<div class="banner-watermark">${esc(initials(thread.gameTitle))}</div>`}
-        <div class="banner-shade"></div>
-        <div class="banner-content">
-          <div class="banner-top">
-            <span class="badge ps5">PS5</span>
-            ${newBadge}
-            ${extraUnseen}
-            ${trackedBadge}
+      <div class="thread-stack">
+        <article class="banner ${isNew ? 'is-new' : ''} ${hasImage ? '' : 'no-image'}" style="--hue:${hue}">
+          ${hasImage ? `<div class="banner-bg" ${bgStyle}></div>` : `<div class="banner-watermark">${esc(initials(thread.gameTitle))}</div>`}
+          <div class="banner-shade"></div>
+          <div class="banner-content">
+            <div class="banner-top">
+              <span class="badge ps5">PS5</span>
+              ${newBadge}
+              ${extraUnseen}
+              ${trackedBadge}
+            </div>
+            <div class="banner-main">
+              <h2 class="banner-title" title="${esc(thread.gameTitle || 'Untitled release')}">${esc(thread.gameTitle || 'Untitled release')}</h2>
+              ${variantHtml}
+              <div class="version-line">${versionHtml}</div>
+              ${sub ? `<p class="banner-sub">${esc(sub)}</p>` : ''}
+              <div class="banner-meta">${metaBits.join('')}</div>
+            </div>
+            <div class="banner-actions">
+              <a class="btn btn-primary" href="${esc(thread.url)}" target="_blank" rel="noreferrer" data-open-thread="${esc(thread.id)}">Open thread ↗</a>
+              <button type="button" class="btn btn-ghost qbt-add-btn" data-qbt-topic="${esc(thread.id)}" title="Fetch this thread's magnet link and add it to qBittorrent (manual action only)">Add to qBittorrent</button>
+              ${thumbs}
+            </div>
           </div>
-          <div class="banner-main">
-            <h2 class="banner-title" title="${esc(thread.gameTitle || 'Untitled release')}">${esc(thread.gameTitle || 'Untitled release')}</h2>
-            ${variantHtml}
-            <div class="version-line">${versionHtml}</div>
-            ${sub ? `<p class="banner-sub">${esc(sub)}</p>` : ''}
-            <div class="banner-meta">${metaBits.join('')}</div>
-          </div>
-          <div class="banner-actions">
-            <a class="btn btn-primary" href="${esc(thread.url)}" target="_blank" rel="noreferrer" data-open-thread="${esc(thread.id)}">Open thread ↗</a>
-            <button type="button" class="btn btn-ghost qbt-add-btn" data-qbt-topic="${esc(thread.id)}" title="Fetch this thread's magnet link and add it to qBittorrent (manual action only)">Add to qBittorrent</button>
-            ${thumbs}
-          </div>
-        </div>
-      </article>`;
+        </article>
+        ${renderFirmwarePanel(thread)}
+      </div>`;
   }
 
   function renderGameDetail() {
@@ -590,6 +763,7 @@
       .map((event) => {
         const title = esc(event.gameTitle || event.title || 'Release');
         const shortTransition =
+          event.type !== 'firmware' &&
           (event.from || event.to) &&
           String(event.from || '').length <= 36 &&
           String(event.to || '').length <= 36;
@@ -707,10 +881,18 @@
     els.intervalSelect.value = value;
   }
 
+  function renderFirmwareControl() {
+    if (!els.myFirmwareInput || !state || !state.config) return;
+    if (document.activeElement !== els.myFirmwareInput) {
+      els.myFirmwareInput.value = state.config.myFirmware || '';
+    }
+  }
+
   function render() {
     if (!state) return;
     renderStatus();
     renderIntervalControl();
+    renderFirmwareControl();
     renderQbtIndicator();
     renderSearch();
     renderFollowing();
@@ -944,6 +1126,28 @@
       renderIntervalControl();
     }
   });
+
+  if (els.myFirmwareInput) {
+    els.myFirmwareInput.addEventListener('change', async () => {
+      const raw = els.myFirmwareInput.value.trim();
+      try {
+        await apiPost('/api/config', { myFirmware: raw });
+        const saved = state && state.config ? state.config.myFirmware : '';
+        showToast(saved ? `My firmware set to ${saved}` : 'Firmware filter cleared');
+        renderFirmwareControl();
+        fetchState(true);
+      } catch (err) {
+        showToast(err.message, true);
+        renderFirmwareControl();
+      }
+    });
+    els.myFirmwareInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        els.myFirmwareInput.blur();
+      }
+    });
+  }
 
   els.notifyToggle.addEventListener('change', async () => {
     try {

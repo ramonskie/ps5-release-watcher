@@ -7,6 +7,7 @@ A local, single-user dashboard for searching PS5 games on RuTracker and tracking
 - **Search by game** across the whole PS5 category index (675 games / 930+ threads): type a game name and see every relevant thread.
 - **Game view** lists all threads for the selected game (Homebrew / unofficial / fpkg / folder variants) with their versions, screenshots and latest activity.
 - **Follow a game** to deep-check all of its threads: post #1, the update-log post, edit timestamps, title and version strings.
+- **Comment-based firmware reports**: tracked threads are scanned across all comment pages for firmware mentions (e.g. `13.60`, `4.50`, `9.xx`). Reports are grouped by firmware version with works/issues/question counts and links to the source comment. Set **My FW** in the topbar to highlight matching reports and get an event/notification when a new comment mentions your firmware in a followed game. Firmware versions are also searchable (try `13.60`).
 - Detects:
   - a **new thread opened for a followed game**, including its version and how it compares with previous threads for that game;
   - **thread updates** (edited post / update log / new version);
@@ -26,7 +27,7 @@ npm start        # http://127.0.0.1:8788
 npm run scan     # run one scan without starting the server
 ```
 
-Environment variables: `PORT` (default `8788`), `HOST` (default `127.0.0.1`), `DATA_DIR` (default `./data`).
+Environment variables: `PORT` (default `8788`), `HOST` (default `127.0.0.1`), `DATA_DIR` (default `./data`). Set `TRANSLATE_COMMENTS=0` to disable English translation of Russian firmware comments.
 
 Scrapers use the locally installed Brave browser in headless mode to get past Cloudflare (falls back to Chromium if Brave is not found).
 

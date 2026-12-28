@@ -5,7 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { loadState, saveState, buildView, addTopic, topicUrl } = require('./lib/store');
-const { normalizeGameKey } = require('./lib/parser');
+const { normalizeGameKey, normalizeFirmwareVersion } = require('./lib/parser');
 const { scanAll, fetchTopicMagnet } = require('./lib/scraper');
 const { notifyDesktop } = require('./lib/notify');
 const qbt = require('./lib/qbittorrent');
@@ -264,6 +264,20 @@ async function handleApi(req, res, pathname) {
         return sendJson(res, 400, { error: 'Interval must be between 5 and 10080 minutes (up to 7 days)' });
       }
       next.intervalMinutes = Math.round(n);
+    }
+    if (body.myFirmware !== undefined) {
+      const raw = String(body.myFirmware || '').trim();
+      if (!raw) {
+        next.myFirmware = '';
+      } else {
+        const normalized = normalizeFirmwareVersion(raw);
+        if (!normalized) {
+          return sendJson(res, 400, {
+            error: 'Firmware must look like 13.60, 4.03 or 9.xx',
+          });
+        }
+        next.myFirmware = normalized;
+      }
     }
     for (const key of ['notifications', 'autoWatch', 'categoryEnabled']) {
       if (body[key] !== undefined) next[key] = Boolean(body[key]);
