@@ -1,8 +1,6 @@
 services:
   ps5-release-watcher:
     image: ghcr.io/ramonskie/ps5-release-watcher:latest
-    build:
-      context: .
     container_name: ps5-release-watcher
     init: true
     restart: unless-stopped

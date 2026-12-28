@@ -48,7 +48,8 @@ docker compose up -d     # http://127.0.0.1:8788 (or http://<docker-host>:8788)
 Or build the image locally instead of pulling:
 
 ```bash
-docker compose up -d --build
+docker build -t ghcr.io/ramonskie/ps5-release-watcher:latest .
+docker compose up -d
 ```
 
 - State, cached images, the browser profile and qBittorrent settings are stored in the named Docker volume `ps5-release-watcher-data` (mounted at `/app/data`).
