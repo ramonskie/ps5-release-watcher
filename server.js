@@ -68,7 +68,7 @@ function startScan(reason) {
 function scheduleTick() {
   if (scanPromise) return;
   const last = state.meta.lastScanAt ? Date.parse(state.meta.lastScanAt) : 0;
-  const intervalMs = Math.max(1, state.config.intervalMinutes || 30) * 60000;
+  const intervalMs = Math.max(1, state.config.intervalMinutes || 1440) * 60000;
   if (!last || Date.now() >= last + intervalMs) {
     startScan('schedule');
   }
@@ -260,8 +260,8 @@ async function handleApi(req, res, pathname) {
     const next = {};
     if (body.intervalMinutes !== undefined) {
       const n = Number(body.intervalMinutes);
-      if (!Number.isFinite(n) || n < 5 || n > 1440) {
-        return sendJson(res, 400, { error: 'Interval must be between 5 and 1440 minutes' });
+      if (!Number.isFinite(n) || n < 5 || n > 10080) {
+        return sendJson(res, 400, { error: 'Interval must be between 5 and 10080 minutes (up to 7 days)' });
       }
       next.intervalMinutes = Math.round(n);
     }

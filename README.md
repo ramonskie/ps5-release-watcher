@@ -13,6 +13,7 @@ A local, single-user dashboard for searching PS5 games on RuTracker and tracking
   - **title version changes** across the whole PS5 category;
   - optional upstream **GitHub releases** for Longshot Oberon (`rimidalv333/longshot-oberon`).
 - Banner cards use game screenshots extracted from the thread post and cached locally.
+- Scheduled scans default to **once a day** and the interval is configurable from the topbar **Scan** dropdown (30 min up to weekly). **Refresh now** triggers an immediate scan.
 - Desktop notifications via `notify-send` on new versions / new threads (toggleable in the UI).
 - **Manual qBittorrent handoff**: configure your qBittorrent WebUI in the topbar **qBittorrent** panel, then use **Add to qBittorrent** on any thread banner. The watcher fetches that thread's RuTracker magnet link and adds it to qBittorrent only when you click the button — nothing is downloaded automatically. Homebrew/fpkg threads without a torrent attached have no magnet link and will show a message.
 - No usernames are stored or displayed.

@@ -7,6 +7,7 @@
     statusChip: $('#status-chip'),
     statusText: $('#status-text'),
     refreshBtn: $('#refresh-btn'),
+    intervalSelect: $('#interval-select'),
     notifyToggle: $('#notify-toggle'),
     autowatchToggle: $('#autowatch-toggle'),
     gameSearch: $('#game-search'),
@@ -682,9 +683,34 @@
     return payload;
   }
 
+  function intervalLabel(minutes) {
+    const n = Number(minutes) || 1440;
+    if (n === 60) return 'Every hour';
+    if (n === 1440) return 'Daily';
+    if (n === 2880) return 'Every 2 days';
+    if (n === 10080) return 'Weekly';
+    if (n % 1440 === 0) return `Every ${n / 1440} days`;
+    if (n % 60 === 0) return `Every ${n / 60} h`;
+    return `Every ${n} min`;
+  }
+
+  function renderIntervalControl() {
+    if (!els.intervalSelect || !state || !state.config) return;
+    const minutes = Number(state.config.intervalMinutes) || 1440;
+    const value = String(minutes);
+    if (![...els.intervalSelect.options].some((o) => o.value === value)) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = intervalLabel(minutes);
+      els.intervalSelect.appendChild(option);
+    }
+    els.intervalSelect.value = value;
+  }
+
   function render() {
     if (!state) return;
     renderStatus();
+    renderIntervalControl();
     renderQbtIndicator();
     renderSearch();
     renderFollowing();
@@ -904,6 +930,18 @@
       fetchState(true);
     } catch (err) {
       showToast(err.message, true);
+    }
+  });
+
+  els.intervalSelect.addEventListener('change', async () => {
+    const minutes = Number(els.intervalSelect.value);
+    try {
+      await apiPost('/api/config', { intervalMinutes: minutes });
+      showToast(`Scan interval set to ${intervalLabel(minutes).toLowerCase()}`);
+      fetchState(true);
+    } catch (err) {
+      showToast(err.message, true);
+      renderIntervalControl();
     }
   });
 
