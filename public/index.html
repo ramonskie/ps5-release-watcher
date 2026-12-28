@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>PS5 Release Watcher</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b63d8'/%3E%3Ctext x='32' y='41' font-family='Arial,sans-serif' font-size='24' font-weight='800' fill='white' text-anchor='middle'%3EPS5%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="shell topbar-inner">
+        <div class="brand">
+          <div class="brand-mark">PS5</div>
+          <div class="brand-text">
+            <h1>Release Watcher</h1>
+            <p>Search PS5 games & track release threads</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="status-chip" id="status-chip">
+            <span class="status-dot"></span>
+            <span id="status-text">Connecting…</span>
+          </div>
+          <label class="switch" title="Desktop notifications on new versions / new threads">
+            <input type="checkbox" id="notify-toggle" />
+            <span class="switch-slider"></span>
+            <span class="switch-label">Notify</span>
+          </label>
+          <button type="button" class="btn btn-ghost qbt-topbar-btn" id="qbittorrent-btn" title="Configure qBittorrent WebUI">
+            <span class="qbt-dot" id="qbt-dot"></span> qBittorrent
+          </button>
+          <button type="button" class="btn btn-primary" id="refresh-btn">
+            <span class="refresh-icon">↻</span> Refresh now
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="search-hero">
+        <div class="search-box">
+          <span class="search-glyph" aria-hidden="true">⌕</span>
+          <input
+            id="game-search"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Search PS5 games — try “Zelda”, “Ocarina”, “GTA”…"
+            aria-label="Search PS5 games"
+          />
+          <button type="button" id="search-clear" class="clear-btn hidden" aria-label="Clear search">×</button>
+        </div>
+        <div class="search-hint" id="search-hint">Loading indexed PS5 games…</div>
+      </section>
+
+      <section id="search-results-section" class="section hidden">
+        <div class="section-head">
+          <div class="head-left">
+            <h2>Matching games</h2>
+            <span class="count-pill" id="search-count">0</span>
+          </div>
+          <div class="head-right" id="search-meta"></div>
+        </div>
+        <div id="search-results" class="game-results"></div>
+      </section>
+
+      <section class="section" id="following-section">
+        <div class="section-head">
+          <div class="head-left">
+            <h2>Following</h2>
+            <span class="count-pill" id="following-count">0</span>
+          </div>
+          <div class="head-right">
+            <label class="switch" title="Automatically deep-watch new threads opened for games you follow">
+              <input type="checkbox" id="autowatch-toggle" />
+              <span class="switch-slider"></span>
+              <span class="switch-label">Auto-track new threads</span>
+            </label>
+          </div>
+        </div>
+        <div id="following-grid" class="following-grid"></div>
+      </section>
+
+      <section class="panel" id="game-detail-panel">
+        <div id="game-detail"></div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head">
+          <div class="head-left">
+            <h2>Recent changes across PS5</h2>
+            <span class="count-pill" id="changes-unseen">0 new</span>
+          </div>
+          <div class="head-right">
+            <button type="button" class="btn btn-ghost" id="mark-seen-btn">All seen</button>
+          </div>
+        </div>
+        <div id="category-events" class="event-grid"></div>
+      </section>
+
+      <footer class="footer" id="footer"></footer>
+    </main>
+
+    <div id="qbt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qbt-modal-title">
+      <div class="modal">
+        <div class="modal-head">
+          <div>
+            <h3 id="qbt-modal-title">qBittorrent</h3>
+            <p class="modal-sub">Send a thread's magnet link to qBittorrent manually. Nothing is downloaded automatically.</p>
+          </div>
+          <button type="button" id="qbt-close" class="clear-btn" aria-label="Close qBittorrent settings">×</button>
+        </div>
+        <form id="qbt-form" autocomplete="off">
+          <label class="field">
+            <span>WebUI URL</span>
+            <input id="qbt-url" type="url" placeholder="http://127.0.0.1:8080" autocomplete="off" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Username</span>
+              <input id="qbt-username" type="text" placeholder="admin" autocomplete="username" />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input id="qbt-password" type="password" placeholder="password" autocomplete="current-password" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Category (optional)</span>
+              <input id="qbt-category" type="text" placeholder="ps5" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Save path (optional)</span>
+              <input id="qbt-savepath" type="text" placeholder="qBittorrent default" autocomplete="off" />
+            </label>
+          </div>
+          <div id="qbt-status" class="qbt-status" role="status"></div>
+          <div class="modal-actions">
+            <button type="button" id="qbt-test" class="btn btn-ghost">Test connection</button>
+            <button type="submit" id="qbt-save" class="btn btn-primary">Save settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

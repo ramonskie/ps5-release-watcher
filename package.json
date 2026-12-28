@@ -1,0 +1,19 @@
+{
+  "name": "ps5-release-watcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local dashboard that tracks PS5 rutracker releases and category version updates.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "scan": "node server.js --scan-once"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "playwright": "^1.66.1"
+  }
+}

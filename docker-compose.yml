@@ -1,0 +1,22 @@
+services:
+  ps5-release-watcher:
+    image: ghcr.io/ramonskie/ps5-release-watcher:latest
+    build:
+      context: .
+    container_name: ps5-release-watcher
+    init: true
+    restart: unless-stopped
+    ports:
+      # Bound to localhost because the dashboard has no authentication.
+      - "127.0.0.1:8787:8787"
+    environment:
+      PORT: "8787"
+      HOST: "0.0.0.0"
+      DATA_DIR: "/app/data"
+      # RuTracker's Cloudflare check fails from UTC timezones; keep a European timezone.
+      TZ: "${TZ:-Europe/Berlin}"
+    user: "${PUID:-1000}:${PGID:-1000}"
+    volumes:
+      # :z makes the bind mount accessible on SELinux hosts (Fedora/RHEL).
+      - ./data:/app/data:z
+    shm_size: "1gb"
