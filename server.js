@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadState, saveState, buildView, addTopic, topicUrl } = require('./lib/store');
 const { normalizeGameKey, normalizeFirmwareVersion } = require('./lib/parser');
-const { scanAll, fetchTopicMagnet } = require('./lib/scraper');
+const { scanAll, fetchTopicMagnet, fetchTopicsMagnets } = require('./lib/scraper');
 const { notifyDesktop } = require('./lib/notify');
 const qbt = require('./lib/qbittorrent');
 
@@ -21,9 +21,135 @@ let scanPromise = null;
 let queuedRescan = false;
 let qbtConfig = qbt.loadConfig(DATA_DIR);
 const magnetCache = new Map();
+const QBT_SNAPSHOT_TTL_MS = 15000;
+let qbtSnapshot = { at: null, torrents: [], error: null };
+let qbtRefreshPromise = null;
+let qbtLastAttemptAt = 0;
+const MAGNET_MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MAGNET_RESOLVE_COOLDOWN_MS = 5 * 60 * 1000;
+let magnetResolvePromise = null;
+let magnetResolveLastRunAt = 0;
+
+function resetQbtSnapshot() {
+  qbtSnapshot = { at: null, torrents: [], error: null };
+  qbtLastAttemptAt = 0;
+  return qbtSnapshot;
+}
+
+function refreshQbtSnapshot({ force = false } = {}) {
+  if (!qbtConfig.url) return Promise.resolve(resetQbtSnapshot());
+  const now = Date.now();
+  if (!force && qbtLastAttemptAt && now - qbtLastAttemptAt < QBT_SNAPSHOT_TTL_MS) {
+    return Promise.resolve(qbtSnapshot);
+  }
+  if (qbtRefreshPromise) return qbtRefreshPromise;
+  qbtLastAttemptAt = now;
+  const config = { ...qbtConfig };
+  qbtRefreshPromise = (async () => {
+    try {
+      const torrents = await qbt.listTorrents(config);
+      if (qbtConfig.url === config.url) {
+        qbtSnapshot = { at: new Date().toISOString(), torrents, error: null };
+      }
+    } catch (err) {
+      if (qbtConfig.url === config.url) {
+        qbtSnapshot = {
+          at: new Date().toISOString(),
+          torrents: qbtSnapshot.torrents || [],
+          error: err.message || String(err),
+        };
+      }
+    } finally {
+      qbtRefreshPromise = null;
+    }
+    return qbtSnapshot;
+  })();
+  return qbtRefreshPromise;
+}
+
+function watchedTopicIds() {
+  const ids = new Set(Object.keys(state.topics || {}));
+  for (const [id, ct] of Object.entries((state.category && state.category.topics) || {})) {
+    if (!ct || ct.active === false) continue;
+    const key = ct.gameKey || normalizeGameKey(ct.gameTitle || '');
+    if (key && state.followedGames && state.followedGames[key]) ids.add(String(id));
+  }
+  return [...ids].filter((id) => /^\d{5,12}$/.test(id));
+}
+
+function resolveWatchedMagnets({ force = false } = {}) {
+  if (!qbtConfig.url) return Promise.resolve();
+  if (magnetResolvePromise) return magnetResolvePromise;
+  const now = Date.now();
+  if (!force && magnetResolveLastRunAt && now - magnetResolveLastRunAt < MAGNET_RESOLVE_COOLDOWN_MS) {
+    return Promise.resolve();
+  }
+  const links = state.qbtLinks || {};
+  const misses = state.qbtMagnetMisses || {};
+  const ids = watchedTopicIds().filter((id) => {
+    if (links[id]) return false;
+    if (!force && misses[id]) {
+      const checkedAt = Date.parse(misses[id]);
+      if (Number.isFinite(checkedAt) && now - checkedAt < MAGNET_MISS_TTL_MS) return false;
+    }
+    return true;
+  });
+  if (!ids.length) return Promise.resolve();
+  magnetResolveLastRunAt = now;
+  magnetResolvePromise = (async () => {
+    const log = (msg) => console.log(`[qbt-magnet] ${msg}`);
+    try {
+      log(`resolving magnet hashes for ${ids.length} watched thread(s)…`);
+      const results = await fetchTopicsMagnets(DATA_DIR, ids);
+      state.qbtLinks = state.qbtLinks || {};
+      state.qbtMagnetMisses = state.qbtMagnetMisses || {};
+      let dirty = false;
+      let found = 0;
+      for (const id of ids) {
+        const entry = results && results[id];
+        if (!entry || entry.error) {
+          log(`could not check ${id}: ${(entry && entry.error) || 'no response'}`);
+          continue;
+        }
+        const hash = entry.magnet ? qbt.parseMagnetHash(entry.magnet) : null;
+        if (hash) {
+          if (state.qbtLinks[id] !== hash) dirty = true;
+          state.qbtLinks[id] = hash;
+          if (state.qbtMagnetMisses[id] !== undefined) {
+            delete state.qbtMagnetMisses[id];
+            dirty = true;
+          }
+          found += 1;
+        } else {
+          if (!state.qbtMagnetMisses[id]) dirty = true;
+          state.qbtMagnetMisses[id] = new Date().toISOString();
+        }
+      }
+      if (dirty) saveState(DATA_DIR, state);
+      log(`checked ${ids.length} thread(s), cached ${found} magnet hash(es)`);
+      if (found) await refreshQbtSnapshot({ force: true });
+    } catch (err) {
+      log(`failed: ${err.message || err}`);
+    } finally {
+      magnetResolvePromise = null;
+    }
+  })();
+  return magnetResolvePromise;
+}
 
 function buildViewWithQbt() {
-  return { ...buildView(state), qbittorrent: qbt.publicConfig(qbtConfig) };
+  const view = buildView(state);
+  const qb = qbt.publicConfig(qbtConfig);
+  view.qbittorrent = {
+    ...qb,
+    statusCheckedAt: qbtSnapshot.at,
+    statusError: qbtSnapshot.error,
+    torrentCount: qbtSnapshot.torrents.length,
+  };
+  if (qb.configured) {
+    qbt.attachTorrentStatus(view, qbtSnapshot.torrents, state.qbtLinks || {});
+  }
+  return view;
 }
 
 function startScan(reason) {
@@ -43,6 +169,11 @@ function startScan(reason) {
       console.log(
         `[scan:${reason}] finished in ${result.durationMs}ms with ${result.events.length} new event(s)`
       );
+      magnetCache.clear();
+      if (qbtConfig.url) {
+        refreshQbtSnapshot({ force: true }).catch(() => {});
+        resolveWatchedMagnets().catch(() => {});
+      }
       return result;
     } catch (err) {
       state.meta.scanning = false;
@@ -66,6 +197,13 @@ function startScan(reason) {
 }
 
 function scheduleTick() {
+  if (qbtConfig.url) {
+    if (!qbtRefreshPromise) {
+      const age = qbtLastAttemptAt ? Date.now() - qbtLastAttemptAt : Infinity;
+      if (age >= QBT_SNAPSHOT_TTL_MS) refreshQbtSnapshot().catch(() => {});
+    }
+    if (!magnetResolvePromise && !scanPromise) resolveWatchedMagnets().catch(() => {});
+  }
   if (scanPromise) return;
   const last = state.meta.lastScanAt ? Date.parse(state.meta.lastScanAt) : 0;
   const intervalMs = Math.max(1, state.config.intervalMinutes || 1440) * 60000;
@@ -143,7 +281,18 @@ function sendFile(res, filePath, { cache = 'no-store' } = {}) {
 
 async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/state') {
+    if (qbtConfig.url) refreshQbtSnapshot().catch(() => {});
     return sendJson(res, 200, buildViewWithQbt());
+  }
+
+  if (req.method === 'GET' && pathname === '/api/qbittorrent/status') {
+    await refreshQbtSnapshot({ force: true });
+    return sendJson(res, 200, {
+      checkedAt: qbtSnapshot.at,
+      error: qbtSnapshot.error,
+      torrentCount: qbtSnapshot.torrents.length,
+      view: buildViewWithQbt(),
+    });
   }
 
   if (req.method !== 'POST') {
@@ -176,6 +325,7 @@ async function handleApi(req, res, pathname) {
         summary: 'Added to watchlist',
       });
       saveState(DATA_DIR, state);
+      if (qbtConfig.url) resolveWatchedMagnets().catch(() => {});
       if (scanPromise) queuedRescan = true;
       else startScan('watch');
     }
@@ -206,6 +356,7 @@ async function handleApi(req, res, pathname) {
       }
     }
     saveState(DATA_DIR, state);
+    if (qbtConfig.url) resolveWatchedMagnets().catch(() => {});
     if (scanPromise) queuedRescan = true;
     else startScan('follow');
     return sendJson(res, 200, { followed: key, view: buildViewWithQbt() });
@@ -309,6 +460,11 @@ async function handleApi(req, res, pathname) {
     if (body.category !== undefined) next.category = String(body.category || '').trim();
     if (body.savePath !== undefined) next.savePath = String(body.savePath || '').trim();
     qbtConfig = qbt.saveConfig(DATA_DIR, next);
+    if (!qbtConfig.url) resetQbtSnapshot();
+    else {
+      refreshQbtSnapshot({ force: true }).catch(() => {});
+      resolveWatchedMagnets().catch(() => {});
+    }
     return sendJson(res, 200, {
       config: qbt.publicConfig(qbtConfig),
       view: buildViewWithQbt(),
@@ -354,6 +510,11 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 404, { error: 'Thread not found in the PS5 index' });
     }
     let magnet = magnetCache.get(topicId) || null;
+    const currentHash = state.qbtLinks && state.qbtLinks[topicId];
+    if (magnet && currentHash) {
+      const cachedHash = qbt.parseMagnetHash(magnet);
+      if (cachedHash && cachedHash !== currentHash) magnet = null;
+    }
     try {
       if (!magnet) {
         magnet = await fetchTopicMagnet(DATA_DIR, topicId);
@@ -365,7 +526,18 @@ async function handleApi(req, res, pathname) {
         }
         magnetCache.set(topicId, magnet);
       }
-      await qbt.addMagnet(qbtConfig, magnet);
+      const added = await qbt.addMagnet(qbtConfig, magnet);
+      if (added && added.hash) {
+        state.qbtLinks = state.qbtLinks || {};
+        state.qbtLinks[topicId] = added.hash;
+        const topic = state.topics && state.topics[topicId];
+        if (topic && topic.torrentUpdatedAt) {
+          delete topic.torrentUpdatedAt;
+          delete topic.torrentPreviousHash;
+        }
+        saveState(DATA_DIR, state);
+      }
+      await refreshQbtSnapshot({ force: true });
     } catch (err) {
       return sendJson(res, 502, { error: err.message || String(err) });
     }

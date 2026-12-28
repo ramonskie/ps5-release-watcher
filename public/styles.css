@@ -594,6 +594,12 @@ input {
   font-weight: 600;
 }
 
+.badge.torrent-updated {
+  background: linear-gradient(135deg, #f59e0b, #fb7185);
+  color: #1b0d06;
+  box-shadow: 0 0 18px -6px rgba(251, 113, 133, 0.75);
+}
+
 @keyframes glow-badge {
   0%,
   100% {
@@ -707,6 +713,11 @@ input {
 
 .banner-meta .meta-error {
   color: #fca5a5;
+}
+
+.banner-meta .meta-torrent-updated {
+  color: #fcd34d;
+  font-weight: 600;
 }
 
 .banner-actions {
@@ -892,6 +903,12 @@ input {
   background: rgba(52, 211, 153, 0.13);
   color: #6ee7b7;
   border: 1px solid rgba(52, 211, 153, 0.32);
+}
+
+.type-pill.torrent-update {
+  background: rgba(251, 113, 133, 0.14);
+  color: #fda4af;
+  border: 1px solid rgba(251, 113, 133, 0.34);
 }
 
 .event-time {
@@ -1703,6 +1720,117 @@ input {
 .qbt-add-btn:hover {
   border-color: rgba(52, 211, 153, 0.45);
   color: #a7f3d0;
+}
+
+.qbt-add-btn.updated {
+  border-color: rgba(251, 113, 133, 0.55);
+  box-shadow: 0 10px 26px -14px rgba(251, 113, 133, 0.85);
+}
+
+/* qBittorrent torrent status badges */
+
+.game-card-qbt,
+.game-card-updated,
+.qbt-detail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 211, 238, 0.32);
+  background: rgba(34, 211, 238, 0.11);
+  color: #67e8f9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex: none;
+}
+
+.qbt-detail-chip {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  padding: 3px 9px;
+}
+
+.game-card-qbt.finished,
+.qbt-detail-chip.finished {
+  border-color: rgba(52, 211, 153, 0.32);
+  background: rgba(52, 211, 153, 0.11);
+  color: #6ee7b7;
+}
+
+.game-card-qbt.paused,
+.qbt-detail-chip.paused {
+  border-color: rgba(251, 191, 36, 0.36);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+}
+
+.game-card-qbt.error,
+.qbt-detail-chip.error {
+  border-color: rgba(248, 113, 113, 0.38);
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+}
+
+.game-card-updated,
+.qbt-detail-chip.updated {
+  border-color: rgba(251, 113, 133, 0.42);
+  background: rgba(251, 113, 133, 0.14);
+  color: #fda4af;
+}
+
+.qbt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  background: rgba(34, 211, 238, 0.1);
+  color: #67e8f9;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.qbt-pill.finished {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.1);
+  color: #6ee7b7;
+}
+
+.qbt-pill.paused {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fcd34d;
+}
+
+.qbt-pill.error {
+  border-color: rgba(248, 113, 113, 0.42);
+  background: rgba(248, 113, 113, 0.1);
+  color: #fca5a5;
+}
+
+.qbt-progress {
+  display: inline-block;
+  width: 54px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  flex: none;
+}
+
+.qbt-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transition: width 0.3s ease;
 }
 
 .modal-backdrop {

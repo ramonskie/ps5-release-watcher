@@ -68,6 +68,7 @@
     'title-change': 'Title change',
     github: 'Upstream',
     firmware: 'Firmware',
+    'torrent-update': 'Torrent updated',
   };
 
   const firmwareStatusLabels = {
@@ -188,6 +189,87 @@
         }</span>`;
       })
       .join('');
+  }
+
+  function formatBytes(value) {
+    const n = Number(value) || 0;
+    if (n < 1024) return `${Math.round(n)} B`;
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    let size = n / 1024;
+    let idx = 0;
+    while (size >= 1024 && idx < units.length - 1) {
+      size /= 1024;
+      idx += 1;
+    }
+    return `${size >= 100 ? size.toFixed(0) : size.toFixed(1)} ${units[idx]}`;
+  }
+
+  function qbtPercent(q) {
+    const p = Number(q && q.progress);
+    if (!Number.isFinite(p)) return 0;
+    return Math.max(0, Math.min(100, Math.round(p * 100)));
+  }
+
+  function qbtStatusWord(q) {
+    if (!q) return '';
+    if (q.status === 'finished') return 'Finished';
+    if (q.status === 'downloading') return 'Downloading';
+    if (q.status === 'paused') return 'Paused';
+    if (q.status === 'error') return 'Error';
+    return 'In qBittorrent';
+  }
+
+  function qbtStatusLabel(q) {
+    if (!q) return '';
+    if (q.status === 'finished') return 'qBittorrent · Finished';
+    if (q.status === 'error') return 'qBittorrent · Error';
+    return `qBittorrent · ${qbtStatusWord(q)} ${qbtPercent(q)}%`;
+  }
+
+  function qbtShortLabel(q) {
+    if (!q) return '';
+    if (q.status === 'finished') return 'qBittorrent done';
+    if (q.status === 'error') return 'qBittorrent error';
+    if (q.status === 'downloading') return `qBittorrent ${qbtPercent(q)}%`;
+    if (q.status === 'paused') return `qBittorrent paused ${qbtPercent(q)}%`;
+    return 'In qBittorrent';
+  }
+
+  function qbtTotalSpeed(q) {
+    return ((q && q.torrents) || []).reduce((sum, t) => sum + (Number(t.dlspeed) || 0), 0);
+  }
+
+  function qbtTooltip(q) {
+    if (!q) return '';
+    const lines = [];
+    for (const t of q.torrents || []) {
+      const bits = [`${qbtStatusWord(t)} ${qbtPercent(t)}%`];
+      if (t.size) bits.push(formatBytes(t.size));
+      if (t.status === 'downloading' && t.dlspeed > 0) bits.push(`${formatBytes(t.dlspeed)}/s`);
+      const displayName =
+        t.contentName && t.contentName !== t.name
+          ? `${t.name || 'Torrent'} (${t.contentName})`
+          : t.name || 'Torrent';
+      lines.push(`${displayName} — ${bits.join(' · ')}`);
+    }
+    return lines.join('\n');
+  }
+
+  function qbtPillHtml(q) {
+    if (!q) return '';
+    const pct = q.status === 'finished' ? 100 : qbtPercent(q);
+    const speed = q.status === 'downloading' ? qbtTotalSpeed(q) : 0;
+    const label =
+      q.status === 'finished'
+        ? 'Finished in qBittorrent'
+        : q.status === 'error'
+        ? 'qBittorrent · Error'
+        : `${qbtStatusWord(q)} in qBittorrent · ${pct}%${speed > 0 ? ` · ${formatBytes(speed)}/s` : ''}`;
+    const bar =
+      q.status === 'finished'
+        ? ''
+        : `<span class="qbt-progress"><span style="width:${pct}%"></span></span>`;
+    return `<span class="qbt-pill ${esc(q.status)}" title="${esc(qbtTooltip(q))}">${bar}<span>${esc(label)}</span></span>`;
   }
 
   function showToast(message, isError = false) {
@@ -336,6 +418,15 @@
       ? `<span class="game-card-unseen">● ${game.unseenCount} new</span>`
       : '';
     const followedBadge = game.followed ? '<span class="game-card-followed">Following</span>' : '';
+    const qbtBadge = game.qbittorrent
+      ? `<span class="game-card-qbt ${esc(game.qbittorrent.status)}" title="${esc(qbtTooltip(game.qbittorrent))}">${esc(qbtShortLabel(game.qbittorrent))}</span>`
+      : '';
+    const hasUpdatedTorrent = (game.threads || []).some(
+      (t) => t.torrentUpdatedAt && !t.qbittorrent
+    );
+    const updatedBadge = hasUpdatedTorrent
+      ? '<span class="game-card-updated" title="The torrent in a post was updated — add the new torrent to qBittorrent">Torrent updated</span>'
+      : '';
     const formatsHtml = formatChipsHtml(game.formats, 6);
     const sub = game.latestUnseen
       ? `${game.latestUnseen.summary || game.latestUnseen.title} · ${timeAgo(game.latestUnseen.at)}`
@@ -356,7 +447,7 @@
       <button type="button" class="${prefix} ${selected ? 'active' : ''} ${game.unseenCount ? 'has-new' : ''} ${cover ? 'has-cover' : ''}" data-select-game="${esc(game.key)}"${coverStyle}>
         <div class="${prefix}-top">
           <span class="${prefix}-name">${esc(game.name)}</span>
-          <span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${followedBadge}${unseenBadge}</span>
+          <span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${followedBadge}${qbtBadge}${updatedBadge}${unseenBadge}</span>
         </div>
         <div class="${prefix}-meta">
           <span>${game.threadCount} thread${game.threadCount === 1 ? '' : 's'}</span>
@@ -630,6 +721,10 @@
     const extraUnseen =
       thread.unseenCount > 1 ? `<span class="badge ghost">+${thread.unseenCount - 1} more</span>` : '';
     const trackedBadge = thread.tracked ? '<span class="badge ghost">Tracked</span>' : '';
+    const torrentUpdated = Boolean(thread.torrentUpdatedAt && !thread.qbittorrent);
+    const updatedBadge = torrentUpdated
+      ? '<span class="badge torrent-updated" title="The magnet hash changed — the torrent in this post was updated">Torrent updated</span>'
+      : '';
 
     const variantTags = (thread.variant || '')
       .split(/\s*\/\s*/)
@@ -661,6 +756,15 @@
     if (thread.lastError) {
       metaBits.push(`<span class="meta-error" title="${esc(thread.lastError)}">Check issue</span>`);
     }
+    if (torrentUpdated) {
+      const fromHash = thread.torrentPreviousHash
+        ? `${thread.torrentPreviousHash.slice(0, 8)}…`
+        : 'unknown';
+      const toHash = thread.torrentHash ? `${thread.torrentHash.slice(0, 8)}…` : 'unknown';
+      metaBits.push(
+        `<span class="meta-torrent-updated" title="Magnet hash changed from ${esc(fromHash)} to ${esc(toHash)}">Torrent hash changed ${esc(fromHash)} → ${esc(toHash)} — add the updated torrent to qBittorrent (${timeAgo(thread.torrentUpdatedAt)})</span>`
+      );
+    }
 
     const thumbs =
       images.length > 1
@@ -681,6 +785,7 @@
             <div class="banner-top">
               <span class="badge ps5">PS5</span>
               ${newBadge}
+              ${updatedBadge}
               ${extraUnseen}
               ${trackedBadge}
             </div>
@@ -693,7 +798,15 @@
             </div>
             <div class="banner-actions">
               <a class="btn btn-primary" href="${esc(thread.url)}" target="_blank" rel="noreferrer" data-open-thread="${esc(thread.id)}">Open thread ↗</a>
-              <button type="button" class="btn btn-ghost qbt-add-btn" data-qbt-topic="${esc(thread.id)}" title="Fetch this thread's magnet link and add it to qBittorrent (manual action only)">Add to qBittorrent</button>
+              ${
+                thread.qbittorrent
+                  ? qbtPillHtml(thread.qbittorrent)
+                  : `<button type="button" class="btn ${torrentUpdated ? 'btn-primary' : 'btn-ghost'} qbt-add-btn ${torrentUpdated ? 'updated' : ''}" data-qbt-topic="${esc(thread.id)}" title="${
+                      torrentUpdated
+                        ? 'The torrent in this post was updated — fetch its new magnet link and add it to qBittorrent'
+                        : "Fetch this thread's magnet link and add it to qBittorrent (manual action only)"
+                    }">${torrentUpdated ? 'Add updated torrent to qBittorrent' : 'Add to qBittorrent'}</button>`
+              }
               ${thumbs}
             </div>
           </div>
@@ -731,6 +844,9 @@
     const hint = game.followed
       ? ''
       : `<div class="track-hint">Track this game to deep-check every thread for post edits, update-log changes and new versions, fetch game screenshots, and get notified when a new thread opens for this game.</div>`;
+    const hasUpdatedTorrent = (game.threads || []).some(
+      (t) => t.torrentUpdatedAt && !t.qbittorrent
+    );
 
     els.gameDetail.innerHTML = `
       <div class="game-head">
@@ -741,6 +857,18 @@
             <span>${game.threadCount} thread${game.threadCount === 1 ? '' : 's'} in PS5 category</span>
             <span>${game.trackedCount} tracked</span>
             ${game.followed ? '<span class="game-card-followed">Following</span>' : ''}
+            ${
+              game.qbittorrent
+                ? `<span class="qbt-detail-chip ${esc(game.qbittorrent.status)}" title="${esc(qbtTooltip(game.qbittorrent))}">${esc(qbtStatusLabel(game.qbittorrent))}${
+                    game.qbittorrent.count > 1 ? ` · ${game.qbittorrent.count} torrents` : ''
+                  }</span>`
+                : ''
+            }
+            ${
+              hasUpdatedTorrent
+                ? '<span class="qbt-detail-chip updated" title="The torrent in a post was updated — add the updated torrent to qBittorrent">Torrent updated — re-add to qBittorrent</span>'
+                : ''
+            }
             ${game.unseenCount ? `<span class="game-card-unseen">● ${game.unseenCount} new</span>` : ''}
           </div>
           ${game.formats && game.formats.length ? `<div class="game-detail-formats">${formatChipsHtml(game.formats, 8)}</div>` : ''}
@@ -812,7 +940,9 @@
     if (els.qbtDot) els.qbtDot.classList.toggle('configured', Boolean(qb.configured));
     if (els.qbtBtn) {
       els.qbtBtn.title = qb.configured
-        ? `qBittorrent configured (${qb.url}) — click to edit`
+        ? `qBittorrent configured (${qb.url})${
+            qb.statusError ? ` — status check failed: ${qb.statusError}` : ''
+          } — click to edit`
         : 'Configure qBittorrent WebUI';
     }
   }
@@ -833,11 +963,24 @@
     els.qbtPassword.placeholder = qb.hasPassword ? 'saved — type to change' : 'password';
     els.qbtCategory.value = qb.category || '';
     els.qbtSavePath.value = qb.savePath || '';
-    setQbtStatus(
-      qb.configured
-        ? `Configured for ${qb.url}. Click Test connection to verify.`
-        : 'Not configured yet — enter your qBittorrent WebUI URL and credentials.'
-    );
+    if (qb.configured) {
+      if (qb.statusError) {
+        setQbtStatus(
+          `Configured for ${qb.url}, but the last status check failed: ${qb.statusError}`,
+          true
+        );
+      } else if (qb.statusCheckedAt) {
+        setQbtStatus(
+          `Configured for ${qb.url}. Last checked ${timeAgo(qb.statusCheckedAt)} · ${
+            qb.torrentCount || 0
+          } torrent${qb.torrentCount === 1 ? '' : 's'} in qBittorrent.`
+        );
+      } else {
+        setQbtStatus(`Configured for ${qb.url}. Click Test connection to verify.`);
+      }
+    } else {
+      setQbtStatus('Not configured yet — enter your qBittorrent WebUI URL and credentials.');
+    }
     els.qbtModal.classList.remove('hidden');
     setTimeout(() => els.qbtUrl.focus(), 50);
   }
