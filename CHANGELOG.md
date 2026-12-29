@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-29
+
+### Fixed
+
+- Adding a torrent with qBittorrent category set and Save path left blank now enables Automatic Torrent Management so qBittorrent uses the category's save path instead of the default save path.
+
 ## [0.1.5] - 2026-12-28
 
 ### Changed
@@ -76,7 +82,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual qBittorrent handoff: configure qBittorrent WebUI credentials, optional category and save path, then add a thread’s magnet link to qBittorrent on demand.
 - Dockerfile, Docker Compose setup, and GitHub Container Registry publishing workflow.
 
-[Unreleased]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ramonskie/ps5-release-watcher/compare/v0.1.2...v0.1.3
