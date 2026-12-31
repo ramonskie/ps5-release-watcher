@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `docker-compose.all.yml` all-in-one stack for PS5 Release Watcher, qBittorrent and ps5upload with a shared downloads volume.
+- qBittorrent defaults from `QBITTORRENT_URL`, `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD`, `QBITTORRENT_CATEGORY` and `QBITTORRENT_SAVE_PATH` when no settings are saved in the UI; the all-in-one compose file uses them to preconfigure the watcher and seed qBittorrent's WebUI login.
+
 ## [0.1.6] - 2026-12-29
 
 ### Fixed

@@ -1,0 +1,97 @@
+# All-in-one stack: PS5 Release Watcher + qBittorrent + ps5upload.
+#
+#   docker compose -f docker-compose.all.yml up -d
+#
+# URLs on the Docker host / LAN:
+#   - PS5 Release Watcher: http://<docker-host>:8788
+#   - qBittorrent WebUI:   http://<docker-host>:8090
+#   - ps5upload Web UI:    http://<docker-host>:19113 (HTTPS on :19114)
+#
+# Set PS5_ADDR and PS5UPLOAD_ALLOW_IP in a .env file next to this file (or in
+# the environment) before starting.
+
+services:
+  ps5-release-watcher:
+    image: ghcr.io/ramonskie/ps5-release-watcher:latest
+    container_name: ps5-release-watcher
+    init: true
+    restart: unless-stopped
+    ports:
+      # 8788 is unused on the Dockhand host (8787 is taken by readarr).
+      # Use "127.0.0.1:8788:8788" instead to restrict access to localhost.
+      - "8788:8788"
+    environment:
+      PORT: "8788"
+      HOST: "0.0.0.0"
+      DATA_DIR: "/app/data"
+      # RuTracker's Cloudflare check fails from UTC timezones; keep a European timezone.
+      TZ: "${TZ:-Europe/Berlin}"
+      # Preconfigured qBittorrent connection (override in a .env file if needed).
+      QBITTORRENT_URL: "http://qbittorrent:8090"
+      QBITTORRENT_USERNAME: "${QBITTORRENT_USERNAME:-admin}"
+      QBITTORRENT_PASSWORD: "${QBITTORRENT_PASSWORD:-ps5watcher}"
+      QBITTORRENT_CATEGORY: "${QBITTORRENT_CATEGORY:-ps5}"
+    volumes:
+      - ps5-release-watcher-data:/app/data
+    depends_on:
+      - qbittorrent
+    shm_size: "1gb"
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: unless-stopped
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      TZ: "${TZ:-Europe/Berlin}"
+      # Must match the published port for qBittorrent's WebUI host/CSRF check.
+      WEBUI_PORT: "8090"
+      TORRENTING_PORT: "6881"
+      # Read by docker/qbittorrent-init.sh to seed the WebUI login on first start.
+      QBITTORRENT_USERNAME: "${QBITTORRENT_USERNAME:-admin}"
+      QBITTORRENT_PASSWORD: "${QBITTORRENT_PASSWORD:-ps5watcher}"
+    ports:
+      - "8090:8090"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - qbittorrent-config:/config
+      - ps5-downloads:/downloads
+      - ./docker/qbittorrent-init.sh:/custom-cont-init.d/90-ps5-release-watcher:ro,z
+
+  ps5upload:
+    image: ghcr.io/phantomptr/ps5upload-engine-webui:latest
+    container_name: ps5upload
+    restart: unless-stopped
+    # Host networking so the PS5 can reach the engine directly for stream
+    # installs; bridge networking would hand the PS5 an unreachable 172.x IP.
+    network_mode: host
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    environment:
+      # Your PS5's IP address.
+      PS5_ADDR: "${PS5_ADDR:-192.168.1.50}"
+      # Who may use the engine. It has NO password — anyone allowed here can
+      # install, delete and read files on your PS5. Keep it to your LAN.
+      PS5UPLOAD_ALLOW_IP: "${PS5UPLOAD_ALLOW_IP:-192.168.1.0/24}"
+      # Open the file browser at the shared downloads volume.
+      PS5UPLOAD_BROWSE_ROOTS: "/pkgs"
+      TZ: "${TZ:-Europe/Berlin}"
+    volumes:
+      - ps5upload-data:/data
+      # Same downloads volume qBittorrent writes to, read-only for uploading.
+      - ps5-downloads:/pkgs:ro
+
+volumes:
+  ps5-release-watcher-data:
+    name: ps5-release-watcher-data
+  qbittorrent-config:
+    name: qbittorrent-config
+  ps5-downloads:
+    name: ps5-downloads
+  ps5upload-data:
+    name: ps5upload-data

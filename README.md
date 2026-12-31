@@ -59,7 +59,7 @@ npm start        # http://127.0.0.1:8788
 npm run scan     # run one scan without starting the server
 ```
 
-Environment variables: `PORT` (default `8788`), `HOST` (default `127.0.0.1`), `DATA_DIR` (default `./data`). Set `TRANSLATE_COMMENTS=0` to disable English translation of Russian firmware comments.
+Environment variables: `PORT` (default `8788`), `HOST` (default `127.0.0.1`), `DATA_DIR` (default `./data`). Set `TRANSLATE_COMMENTS=0` to disable English translation of Russian firmware comments. qBittorrent defaults can be supplied with `QBITTORRENT_URL`, `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD`, `QBITTORRENT_CATEGORY` and `QBITTORRENT_SAVE_PATH`; settings saved from the UI take precedence.
 
 Scrapers use the locally installed Brave browser in headless mode to get past Cloudflare (falls back to Chromium if Brave is not found).
 
@@ -94,6 +94,40 @@ docker compose up -d
   docker volume create ps5-release-watcher-data
   docker run --rm -v ps5-release-watcher-data:/target -v "$PWD/data":/source:ro alpine sh -c 'cp -a /source/. /target/'
   ```
+
+### All-in-one stack (watcher + qBittorrent + ps5upload)
+
+`docker-compose.all.yml` runs all three services together, preconfigures the
+watcher's qBittorrent connection, and shares a `ps5-downloads` volume between
+qBittorrent (`/downloads`) and ps5upload (`/pkgs:ro`). Deploy it and use the
+watcher's **Add to qBittorrent** button; the downloaded files then appear in
+ps5upload's file browser under `/pkgs`:
+
+```bash
+export PS5_ADDR=192.168.1.50              # your PS5's IP
+export PS5UPLOAD_ALLOW_IP=192.168.1.0/24  # who may use ps5upload
+docker compose -f docker-compose.all.yml up -d
+```
+
+- Watcher: `http://<docker-host>:8788`
+- qBittorrent WebUI: `http://<docker-host>:8090` — login is `admin` / `ps5watcher` by default (change it in the UI, or set `QBITTORRENT_USERNAME` and `QBITTORRENT_PASSWORD` before first start)
+- ps5upload Web UI: `http://<docker-host>:19113` (`https://<docker-host>:19114` for browser controller/audio features)
+
+How the defaults are wired:
+
+- The watcher gets `QBITTORRENT_URL=http://qbittorrent:8090`,
+  `QBITTORRENT_USERNAME`, `QBITTORRENT_PASSWORD` and `QBITTORRENT_CATEGORY=ps5`
+  from the compose file. These environment variables are used as defaults when
+  `data/qbittorrent.json` has no saved value, so settings saved in the UI still
+  take precedence.
+- On first start, `docker/qbittorrent-init.sh` (mounted into
+  `/custom-cont-init.d`) seeds qBittorrent's WebUI credentials and the
+  `/downloads` save path. It runs only when no password is configured yet, so
+  changing the password later is preserved. Keep the `docker/` directory next
+  to the compose file.
+- Torrents added by the watcher use the `ps5` category, so they land in
+  `/downloads/ps5` and show up in ps5upload as `/pkgs/ps5`. ps5upload uses host
+  networking so the PS5 can reach the engine for stream installs.
 
 ### Publishing a new version
 
